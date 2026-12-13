@@ -6,6 +6,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+if(MSVC AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "19.52")
+    add_compile_options(/Zc:cmath)
+endif()
+
 add_subdirectory(ThirdParty/Raylib)
 add_subdirectory(Common)
 add_subdirectory(MathLib)
