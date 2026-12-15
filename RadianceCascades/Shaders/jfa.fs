@@ -12,29 +12,35 @@ out vec4 finalColor;
 
 void main()
 {
-    vec2  p        = gl_FragCoord.xy;
-    vec2  best     = vec2(-1.0);
-    float bestDist = 1e20;
+    vec2  pixelPos          = gl_FragCoord.xy;   // current pixel's centre
+    vec2  closestSeed       = vec2(-1.0);        // -1 = no seed found yet
+    float closestSeedDistSq = 1e20;              // squared: no sqrt needed to compare
 
-    for (int y = -1; y <= 1; ++y)
-    for (int x = -1; x <= 1; ++x)
+    for (int offsetY = -1; offsetY <= 1; ++offsetY)
     {
-        ivec2 q = ivec2(p) + ivec2(x, y) * uStep;
-        if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uSize)))
-            continue;
-
-        vec2 seed = texelFetch(uPrev, q, 0).xy;
-        if (seed.x < 0.0)
-            continue;
-
-        vec2  d    = p - seed;
-        float dist = dot(d, d);
-        if (dist < bestDist)
+        for (int offsetX = -1; offsetX <= 1; ++offsetX)
         {
-            bestDist = dist;
-            best     = seed;
+            ivec2 neighbourPixel = ivec2(pixelPos) + ivec2(offsetX, offsetY) * uStep;
+            if (
+                any(lessThan(neighbourPixel, ivec2(0))) || any(greaterThanEqual(neighbourPixel, uSize))
+            )
+            {
+                continue;
+            }
+    
+            vec2 neighbourSeed = texelFetch(uPrev, neighbourPixel, 0).xy;
+            if (neighbourSeed.x < 0.0)
+                continue;
+    
+            vec2  toSeed     = pixelPos - neighbourSeed;
+            float seedDistSq = dot(toSeed, toSeed);
+            if (seedDistSq < closestSeedDistSq)
+            {
+                closestSeedDistSq = seedDistSq;
+                closestSeed       = neighbourSeed;
+            }
         }
     }
 
-    finalColor = vec4(best, 0.0, 1.0);
+    finalColor = vec4(closestSeed, 0.0, 1.0);
 }

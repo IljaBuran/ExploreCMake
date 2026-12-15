@@ -116,7 +116,6 @@ struct Vec2
         std::print("({}, {})", x, y);
     }
 
-    constexpr
     f32 Length() const
     {
         return std::sqrt(x * x + y * y);

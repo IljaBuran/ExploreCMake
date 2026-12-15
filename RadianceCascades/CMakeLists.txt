@@ -6,7 +6,7 @@ target_link_libraries(RadianceCascades PRIVATE Common Raylib::Raylib)
 target_compile_definitions(RadianceCascades PRIVATE
     SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Shaders")
 
-if(RAYLIB_SHARED)
+if(RAYLIB_SHARED AND WIN32)
     add_custom_command(TARGET RadianceCascades POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_RUNTIME_DLLS:RadianceCascades> $<TARGET_FILE_DIR:RadianceCascades>

@@ -1,16 +1,3 @@
-// 2D Radiance Cascades with raylib.
-//
-// Every frame:
-//   1. Draw the scene (walls + lights) into a render texture.
-//   2. Jump Flood that scene into a distance field, so rays can sphere-march.
-//   3. Build the cascades from the top (long rays, few probes) down to
-//      cascade 0 (short rays, many probes), merging each into the one below.
-//   4. Composite: average cascade 0's directions per pixel and draw to screen.
-//
-// All GPU passes address pixels with gl_FragCoord + texelFetch, so they never
-// touch raylib's "render textures are upside down" convention. Only drawing a
-// render texture with raylib's DrawTexture* needs the flip (see BuildScene).
-
 #include <Common.hpp>
 #include <raylib.h>
 #include <rlgl.h>
@@ -22,8 +9,8 @@
 #include <string>
 #include <vector>
 
-constexpr i32 SCREEN_WIDTH{ 1920 };
-constexpr i32 SCREEN_HEIGHT{ 1080 };
+constexpr i32 SCREEN_WIDTH{ 1512 };
+constexpr i32 SCREEN_HEIGHT{ 982 };
 
 constexpr f32 BASE_SPACING{ 2.0f };   // cascade 0 places a probe every 2 pixels
 constexpr f32 BASE_INTERVAL{ 2.0f };  // cascade 0 rays are 2 pixels long
@@ -40,7 +27,8 @@ struct Shaders
     Shader composite{};
 };
 
-static Shader LoadFragment(const char* name, Shader fallback)
+static
+Shader LoadFragment(const char* name, Shader fallback)
 {
     Shader s{ LoadShader(nullptr, TextFormat("%s/%s", SHADER_DIR, name)) };
     if (s.id == rlGetShaderIdDefault())
@@ -54,7 +42,8 @@ static Shader LoadFragment(const char* name, Shader fallback)
     return s;
 }
 
-static void LoadShaders(Shaders& s)
+static 
+void LoadShaders(Shaders& s)
 {
     s.seed      = LoadFragment("seed.fs", s.seed);
     s.jfa       = LoadFragment("jfa.fs", s.jfa);
@@ -95,7 +84,8 @@ struct Cascade
     RenderTexture2D target{};
 };
 
-static std::vector<Cascade> CreateCascades(i32 width, i32 height)
+static 
+std::vector<Cascade> CreateCascades(i32 width, i32 height)
 {
     // Enough cascades that the last interval reaches across the whole screen.
     const f32 diagonal{ std::sqrt(static_cast<f32>(width * width + height * height)) };
@@ -120,6 +110,7 @@ static std::vector<Cascade> CreateCascades(i32 width, i32 height)
                  n, c.tileW, c.tileH, dirBlock * dirBlock,
                  c.target.texture.width, c.target.texture.height);
     }
+    // this should be nrvo, but who knows, right? especially with msvc
     return cascades;
 }
 
@@ -129,7 +120,8 @@ static std::vector<Cascade> CreateCascades(i32 width, i32 height)
 
 struct Paint
 {
-    static constexpr std::array<Color, 5> lightColors{
+    static constexpr std::array<Color, 5> lightColors
+    {
         Color{ 255, 200, 120, 255 },     // warm white
         Color{ 255,  60,  40, 255 },     // red
         Color{  60, 255,  90, 255 },     // green
@@ -144,14 +136,16 @@ struct Paint
     Vector2 lastMouse{};
 };
 
-static void DrawStroke(Vector2 from, Vector2 to, f32 radius, Color color)
+static 
+void DrawStroke(Vector2 from, Vector2 to, f32 radius, Color color)
 {
     DrawLineEx(from, to, radius * 2.0f, color);
     DrawCircleV(from, radius, color);
     DrawCircleV(to, radius, color);
 }
 
-static void ResetCanvas(Paint& paint)
+static 
+void ResetCanvas(Paint& paint)
 {
     BeginTextureMode(paint.canvas);
     ClearBackground(BLANK);
@@ -170,7 +164,8 @@ static void ResetCanvas(Paint& paint)
     EndTextureMode();
 }
 
-static void UpdatePaint(Paint& paint)
+static 
+void UpdatePaint(Paint& paint)
 {
     const Vector2 mouse{ GetMousePosition() };
 
@@ -185,7 +180,8 @@ static void UpdatePaint(Paint& paint)
         ClearBackground(BLANK);
         EndTextureMode();
     }
-    if (IsKeyPressed(KEY_R)) ResetCanvas(paint);
+    if (IsKeyPressed(KEY_R)) 
+        ResetCanvas(paint);
 
     const bool erase{ IsKeyDown(KEY_LEFT_SHIFT) && IsMouseButtonDown(MOUSE_BUTTON_LEFT) };
     const bool wall{ !erase && IsMouseButtonDown(MOUSE_BUTTON_LEFT) };
@@ -230,7 +226,8 @@ static void BuildScene(RenderTexture2D scene, const Paint& paint)
 // Debug view: explain the raw cascade texture on top of it
 // ---------------------------------------------------------------------------
 
-static void DrawCascadeOverlay(const Cascade& c, i32 n, i32 cascadeCount, i32 w, i32 h)
+static 
+void DrawCascadeOverlay(const Cascade& c, i32 n, i32 cascadeCount, i32 w, i32 h)
 {
     constexpr f32 PI_F{ 3.14159265f };
     const i32 dirBlock{ 2 << n };
@@ -255,6 +252,7 @@ static void DrawCascadeOverlay(const Cascade& c, i32 n, i32 cascadeCount, i32 w,
 
     // An arrow per tile showing which direction its rays travel
     if (dirBlock <= 8)
+    {
         for (i32 d{ 0 }; d < dirCount; ++d)
         {
             const i32 tx{ d % dirBlock };
@@ -268,9 +266,11 @@ static void DrawCascadeOverlay(const Cascade& c, i32 n, i32 cascadeCount, i32 w,
             DrawLineEx(centre, tip, 3.0f, ORANGE);
             DrawCircleV(tip, 5.0f, ORANGE);
             if (dirBlock <= 4)
+            {    
                 DrawText(TextFormat("dir %d", d), static_cast<i32>(tl.x) + 8, static_cast<i32>(tl.y) + 8, 20, ORANGE);
+            }
         }
-
+    }
     // Decode the texel under the mouse, exactly like cascade.fs does
     const Vector2 mouse{ GetMousePosition() };
     const i32 texX{ static_cast<i32>(mouse.x / sx) };
@@ -365,19 +365,28 @@ i32 main()
         BuildScene(scene, paint);
 
         // ---- 2. distance field (Jump Flood) ---------------------------------
-        RunPass(jfa[0], shaders.seed, [&] {
-            SetTex(shaders.seed, "uScene", scene.texture);
-        });
+        RunPass(jfa[0], shaders.seed, 
+            [&]() 
+            {
+                SetTex(shaders.seed, "uScene", scene.texture);
+            }
+        );
         i32 src{ 0 };
         i32 step{ 1 };
-        while (step * 2 < std::max(w, h)) step *= 2;
+        while (step * 2 < std::max(w, h))
+        {
+            step <<= 1;  
+        } 
         for (; step >= 1; step /= 2)
         {
-            RunPass(jfa[1 - src], shaders.jfa, [&] {
-                SetTex(shaders.jfa, "uPrev", jfa[src].texture);
-                SetI(shaders.jfa, "uStep", step);
-                SetIV2(shaders.jfa, "uSize", w, h);
-            });
+            RunPass(jfa[1 - src], shaders.jfa, 
+                [&]() 
+                {
+                    SetTex(shaders.jfa, "uPrev", jfa[src].texture);
+                    SetI(shaders.jfa, "uStep", step);
+                    SetIV2(shaders.jfa, "uSize", w, h);
+                }
+            );
             src = 1 - src;
         }
         const Texture2D distanceField{ jfa[src].texture };
